@@ -1,16 +1,17 @@
 # nixos-config
 
-このリポジトリは、ホスト名 `nixos` の NixOS 構成を管理するための
-信頼できる唯一の情報源です。NixOS 26.05 ブランチに固定した Flake を
-使用しています。
+このリポジトリは、メインPC `legoship` とサブPC `nixos` の NixOS 構成を
+管理するための信頼できる唯一の情報源です。NixOS 26.05 ブランチに固定した
+Flake を使用しています。
 
 ## 初期セットアップ
 
 このリポジトリは、現在の `/etc/nixos` の内容を元に作成しました。
 緊急時に `/etc/nixos` から設定を取り込んでも Flake のサポートが
-失われないように、Nix の設定は `hosts/nixos/repository.nix` に分離して
-います。ユーザー `ikd` の開発環境は Home Manager を使い、
-`home/ikd.nix` で管理します。
+失われないように、サブPC側の Nix の設定は `hosts/nixos/repository.nix` に
+分離しています。ユーザーの開発環境は Home Manager を使い、共通設定を
+`home/ikd.nix`、メインPC `legoship` の適用設定を `home/ike.nix` で管理します。
+メインPC `legoship` は `hosts/legoship` で管理します。
 
 初回の切り替え前に設定内容を確認し、次を実行します。
 
@@ -19,7 +20,7 @@
 ./bin/nixos-config build
 sudo nixos-rebuild switch \
   --option experimental-features "nix-command flakes" \
-  --flake "path:$PWD#nixos"
+  --flake "path:$PWD#legoship"
 ```
 
 リポジトリは `main` をデフォルトブランチとして初期化済みです。
@@ -28,14 +29,24 @@ sudo nixos-rebuild switch \
 
 ## 日常的な操作
 
-システム設定は `hosts/nixos`、ユーザー環境は `home/ikd.nix` 以下を編集し、
-検証してから反映します。
+共通のシステム設定は `hosts/common`、メインPC固有の設定は `hosts/legoship`、
+サブPC固有の設定は `hosts/nixos`、共通のユーザー環境は `home/ikd.nix`、
+メインPCのユーザー環境は `home/ike.nix` 以下を編集し、検証してから反映します。
+`./bin/nixos-config` はデフォルトで現在のホスト名を対象にします。
+別ホストの構成を確認またはビルドする場合は `NIXOS_CONFIG_HOST=<host>` を
+付けます。`test` と `switch` は、対象ホスト名と現在のホスト名が一致する
+場合だけ実行できます。
 
 ```sh
 ./bin/nixos-config check
 ./bin/nixos-config build
 ./bin/nixos-config test
 ./bin/nixos-config switch
+```
+
+```sh
+NIXOS_CONFIG_HOST=legoship ./bin/nixos-config check
+NIXOS_CONFIG_HOST=legoship ./bin/nixos-config build
 ```
 
 `test` は起動時のデフォルト世代を変更せず、一時的に構成を有効化します。
@@ -58,7 +69,7 @@ sudo nixos-rebuild switch \
 ## Flatpak アプリケーション
 
 システム全体で使用する Flatpak アプリケーションとリモートは
-`hosts/nixos/flatpak.nix` で宣言します。Flathub は自動的に登録され、
+`hosts/common/flatpak.nix` で宣言します。Flathub は自動的に登録され、
 宣言したアプリケーションは NixOS の有効化後に
 `flatpak-managed-install` systemd サービスによってインストールされます。
 
@@ -93,7 +104,69 @@ op --version
 op vault list
 ```
 
+## AI 開発ツール
+
+Claude Code と Codex CLI は、Nixpkgs や Flake の更新待ちを避けるため、
+ツール本体を宣言的管理から外しています。NixOS 側では更新に必要な `curl` と
+ユーザー用の更新コマンドだけを管理します。Codex Desktop for Linux は
+Home Manager で導入し、Computer Use UI、mobile remote-control、
+remote-control app-server を有効化します。Codex CLI の本体は公式インストーラの
+standalone 配置 (`~/.codex/packages/standalone/current/bin/codex`) を使い、
+ラッパー経由でターミナルと Desktop の双方から参照します。
+
+初回インストールと更新は、各ユーザーで次を実行します。
+
+```sh
+ai-tools-update
+```
+
+このコマンドは公式インストーラを使い、Claude Code は `latest` チャンネル、
+Codex CLI は公式 Codex インストーラの最新版へ更新します。Claude Code の
+インストール先は `~/.local/bin`、Codex CLI は standalone 配置
+(`~/.codex/packages/standalone/`) です。Codex のインストーラは非対話モードで実行するため、
+更新後に Codex を起動するかは尋ねません。さらに、`~/workspace/nixos-config`
+が存在する場合は `codex-desktop-linux` の flake input も更新します。
+
+構成の反映後は、Home Manager の user timer が毎日バックグラウンドで
+`ai-tools-update` を実行します。手動で状態を確認するには次を実行します。
+
+```sh
+systemctl --user list-timers ai-tools-update.timer
+systemctl --user status ai-tools-update.service
+```
+
+NixOS の構成を反映した直後は、古い Nix 管理版の `claude` や `codex` が
+残っていないか確認します。
+
+```sh
+which -a claude codex
+```
+
 ## ロールバック
+
+### CA秘密鍵漏洩への応急処置
+
+`bin/ca-emergency-update` は、CVE-2026-111943への対策として、現在のシステム用CAバンドルから `hosts/common/configuration.nix` で指定した4つのCAを除外します。
+この共通設定により、両ホストでOS更新後も除外を維持します。
+ダウンロードは行いません。
+OS更新前に信頼ストアを修正する必要がある場合、リポジトリのルートで実行します。
+
+```sh
+bash bin/ca-emergency-update --check
+sudo bash bin/ca-emergency-update --apply
+```
+
+`--check` はバンドルの生成・検査だけを行います。
+`--apply` は元ファイルを `/var/lib/nixos-ca-emergency.*` に退避し、システム用バンドル3か所を差し替えてNixデーモンを再起動します。
+末尾に `Emergency CA bundles installed; nix-daemon restarted.` と表示されれば完了です。
+エラー時はOS更新を開始せず、表示された退避先とエラーを確認してください。
+ブラウザ、コンテナ、アプリ独自の証明書ストアは対象外です。
+
+この差し替えは応急処置です。
+再起動や旧世代への切り戻しで元のバンドルに戻る可能性があるため、続けてCA対策を含む構成をビルド・適用してください。
+退避したバンドルを復元すると除外前の信頼状態に戻るため、通常の切り戻しには使用しません。
+
+### システム世代の切り戻し
 
 過去の世代を一覧表示し、以前の構成へ戻すには次を実行します。
 
@@ -102,7 +175,7 @@ sudo nixos-rebuild list-generations
 sudo nixos-rebuild switch --rollback
 ```
 
-`hosts/nixos/hardware-configuration.nix` は、このマシンのディスクや
+各ホストの `hardware-configuration.nix` は、そのマシンのディスクや
 ハードウェア構成を記述しているため管理対象に含めていますが、通常は手動で
 編集しません。
 
@@ -114,8 +187,11 @@ sudo nixos-rebuild switch --rollback
 管理対象ファイルへリンクします。
 
 `home/ikd.nix` はGit、Git LFS、GitHub CLI、Neovim、foot、Zsh、tmux、
-fzf、batと開発用CLIをユーザー単位で管理します。既存の管理対象ファイルと
+fzf、batと開発用CLIをユーザー単位で管理する共通モジュールです。
+`home/ike.nix` は同じ設定をメインPCの `/home/ike` に適用します。
+既存の管理対象ファイルと
 衝突した場合は、初回の有効化時に拡張子 `.hm-backup` で退避します。
+`nixos` の `ikd` では、既存の `.hm-backup` がある場合も連番付きのバックアップに保持し、有効化を継続します。
 
 ## Remote development host
 

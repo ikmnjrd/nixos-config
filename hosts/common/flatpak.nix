@@ -16,10 +16,6 @@
         appId = "com.brave.Browser";
         origin = "flathub";
       }
-      {
-        appId = "com.valvesoftware.Steam";
-        origin = "flathub";
-      }
     ];
 
     update = {
@@ -29,7 +25,6 @@
         onCalendar = "Mon,Thu *-*-* 03:00:00";
       };
     };
-
   };
 
   xdg.mime = {
