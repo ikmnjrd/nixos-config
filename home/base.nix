@@ -27,6 +27,21 @@ let
     exec "$HOME/.codex/packages/standalone/current/bin/codex" "$@"
   '';
 
+  # 同梱GLibとシステムのGTK入力モジュールの不一致を避け、GNOMEのWayland入力を使う。
+  codexDesktopPackage =
+    (inputs.codex-desktop-linux.packages.${pkgs.stdenv.hostPlatform.system}.codex-desktop.override {
+      enableComputerUseUi = true;
+      linuxFeatureIds = [ "remote-mobile-control" ];
+    }).overrideAttrs (old: {
+      nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.makeWrapper ];
+      postInstall = (old.postInstall or "") + ''
+        wrapProgram "$out/bin/codex-desktop" \
+          --unset GTK_IM_MODULE \
+          --set CODEX_OZONE_PLATFORM wayland \
+          --add-flags "--enable-wayland-ime --wayland-text-input-version=3"
+      '';
+    });
+
   gyazo = pkgs.writeShellApplication {
     name = "gyazo";
     runtimeInputs = with pkgs; [
@@ -554,6 +569,7 @@ in
     home-manager.enable = true;
     codexDesktopLinux = {
       enable = true;
+      package = codexDesktopPackage;
       computerUseUi.enable = true;
       remoteMobileControl.enable = true;
       remoteControl.enable = true;
