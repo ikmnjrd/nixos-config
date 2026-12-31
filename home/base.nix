@@ -27,6 +27,12 @@ let
     exec "$HOME/.codex/packages/standalone/current/bin/codex" "$@"
   '';
 
+  # T3 Code からもターミナルと同じ Codex CLI を使う。
+  t3code = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.t3code.override {
+    codex = codexCli;
+    inherit (pkgs) git gh;
+  };
+
   # 同梱GLibとシステムのGTK入力モジュールの不一致を避け、GNOMEのWayland入力を使う。
   codexDesktopPackage =
     (inputs.codex-desktop-linux.packages.${pkgs.stdenv.hostPlatform.system}.codex-desktop.override {
@@ -230,6 +236,7 @@ in
       gyazo
       gyazoTokenSet
       openInNvim
+      t3code
     ];
 
     file = {

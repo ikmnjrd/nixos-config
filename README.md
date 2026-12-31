@@ -114,7 +114,14 @@ remote-control app-server を有効化します。Codex CLI の本体は公式�
 standalone 配置 (`~/.codex/packages/standalone/current/bin/codex`) を使い、
 ラッパー経由でターミナルと Desktop の双方から参照します。
 
-初回インストールと更新は、各ユーザーで次を実行します。
+[T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/install.md) は
+両ホストの Home Manager で導入します。構成の反映後、アプリ一覧の「T3 Code」
+または `t3code-desktop` で起動できます。CLI は `t3` です。
+Codex CLI はターミナルと同じものを使います。
+T3 Code の更新時は、リポジトリで `nix flake update nixpkgs-unstable` を実行し、
+構成を再反映します。
+
+Claude Code と Codex CLI の初回インストールと更新は、各ユーザーで次を実行します。
 
 ```sh
 ai-tools-update

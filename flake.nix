@@ -3,6 +3,8 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    # 26.05 の T3 Code はサポート終了済みの Electron 40 に依存する。
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=v0.7.0";
     home-manager = {
       url = "github:nix-community/home-manager/release-26.05";
