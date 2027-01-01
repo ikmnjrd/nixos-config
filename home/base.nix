@@ -195,6 +195,8 @@ let
   '';
 in
 {
+  imports = [ ./fireworks.nix ];
+
   home = {
     inherit username homeDirectory;
     stateVersion = "26.05";

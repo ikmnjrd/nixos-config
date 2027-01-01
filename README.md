@@ -149,6 +149,28 @@ NixOS の構成を反映した直後は、古い Nix 管理版の `claude` や `
 which -a claude codex
 ```
 
+### T3 Code で Fireworks Nexus Pro を使う
+
+構成を反映すると、通常の Codex・Claude Code と併用できる `codex-fw` と
+`claude-fw` が入ります。既存の CLI 本体を使うため、Nexus CLI の導入や
+`nexus codex`、`nexus claude` の実行は不要です。
+
+1. [Nexus の API Keys](https://nexus.fireworks.ai/settings/api-keys) でキーを作成します。
+   [Fireworks Platform とは契約と利用枠が別です](https://docs.fireworks.ai/nexus/plans)。
+2. T3 Code を終了し、使うホストのターミナルで `t3-nexus-setup` を実行します。
+   キーを入力すると GNOME Keyring に保存し、T3 の設定にプロバイダーを追加します。
+   キーの更新時も同じコマンドを使います。
+3. T3 Code を起動し、新規スレッドのモデル選択で `codex-fw` または
+   `claude-fw` の **Nexus Auto** を選びます。Claude の標準モデル名が
+   一覧に残る場合も、Nexus Auto を選んでください。
+4. 短い依頼を送り、数分後に [Nexus Home](https://nexus.fireworks.ai/) で
+   5 時間枠と月間枠の使用量を確認します。
+
+どちらも [Fireworks のオープンモデルに限定](https://docs.fireworks.ai/nexus/open-models)
+しています。これらのスレッドでは依頼内容や参照したコードが Fireworks に送信されます。
+設定と履歴は `~/.codex-fw`、`~/.claude-fw` に分かれるため、通常版からの切り替えは
+新規スレッドで行います。ターミナルでも同名のコマンドで起動できます。
+
 ## ロールバック
 
 ### CA秘密鍵漏洩への応急処置

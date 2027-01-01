@@ -1,0 +1,47 @@
+umask 077
+dir="${T3CODE_HOME:-$HOME/.t3}/userdata"
+settings="$dir/settings.json"
+mkdir -p "$dir" "$HOME/.codex-fw"
+if [[ -L "$settings" || ( -e "$settings" && ! -f "$settings" ) ]]; then
+  echo "通常ファイルではないため更新できません: $settings" >&2
+  exit 1
+fi
+
+# T3 が管理する他の設定や、追加後にユーザーが調整した項目は保持する。
+tmp="$(mktemp "$dir/.nexus.XXXXXX")"
+trap 'rm -f "$tmp"' EXIT
+read_settings() {
+  if [[ -f "$settings" ]]; then cat "$settings"; else echo '{}'; fi
+}
+original="$(read_settings)"
+jq -es --arg home "$HOME" '
+  if length != 1 or (.[0] | type) != "object" then error("T3 の設定が不正です") else .[0] end
+  | def add_provider($id; $driver; $config):
+      .providerInstances[$id] as $old
+      | if $old == null then
+          .providerInstances[$id] = {
+            driver: $driver, displayName: $id,
+            config: ($config + {binaryPath: ($home + "/.local/bin/" + $id), homePath: ($home + "/." + $id)})
+          }
+        elif $old.driver == $driver and ($old.config.binaryPath // $old.binaryPath) == ($home + "/.local/bin/" + $id)
+          and $old.config.homePath == ($home + "/." + $id) then .
+        else error("同名のプロバイダーが登録済みです: " + $id) end;
+    add_provider("codex-fw"; "codex"; {})
+  | add_provider("claude-fw"; "claudeAgent"; {customModels: [{slug: "auto", name: "Nexus Auto"}]})
+  | .providerModelPreferences["claude-fw"] //= {modelOrder: ["auto"], hiddenModels: []}
+' <<< "$original" > "$tmp"
+
+IFS= read -rs -p 'Nexus の API キー: ' key
+printf '\n' >&2
+if [[ -z "$key" || "$key" == *[[:space:]]* ]]; then
+  echo 'キーが空か、空白が含まれています。' >&2
+  exit 1
+fi
+printf '%s' "$key" | secret-tool store --label='Fireworks Nexus' service fireworks-nexus credential api-key
+unset key
+if [[ "$(read_settings)" != "$original" ]]; then
+  echo 'キーは保存しましたが、T3 の設定が変更されたため登録を中止しました。T3 を終了して再実行してください。' >&2
+  exit 1
+fi
+mv -f "$tmp" "$settings"
+echo 'T3 Code を起動し、新規スレッドで codex-fw または claude-fw の Nexus Auto を選んでください。'
