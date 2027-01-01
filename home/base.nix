@@ -216,6 +216,8 @@ in
     };
 
     packages = (with pkgs; [
+      # pstackのpoteto-modeがwatch-pr等で使う。
+      bun
       deno
       fd
       gh

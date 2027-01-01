@@ -149,6 +149,39 @@ NixOS の構成を反映した直後は、古い Nix 管理版の `claude` や `
 which -a claude codex
 ```
 
+### エージェントスキル
+
+Claude Code と Codex のユーザー共通スキルは [skills CLI](https://skills.sh) で
+管理します。グローバルの実体は `~/.agents/skills` に置かれ、Claude Code の
+`~/.claude/skills` にはそこへのシンボリックリンクが作られます。Codex は
+`~/.agents/skills` を直接読みます。`claude-fw` は `CLAUDE_CONFIG_DIR` を
+分けているため、Home Manager が `~/.claude-fw/skills` から
+`~/.agents/skills` へシンボリックリンクを張ります。`codex-fw` は同じ
+`~/.agents/skills` を読むため追加設定はありません。
+
+skills CLI は Node.js を必要とするため、直接インストールせず `nix shell` で実行します。
+
+```sh
+# 個人スキルの導入と更新
+nix shell nixpkgs#nodejs -c npx -y skills add ikmnjrd/skills -g -a claude-code -a codex --skill '*' -y
+nix shell nixpkgs#nodejs -c npx -y skills update -g
+
+# poteto氏のpstack
+nix shell nixpkgs#nodejs -c npx -y skills add backnotprop/pstack -g -a claude-code -a codex --skill '*' -y
+```
+
+pstack の `poteto-mode` は一部のスクリプトで `bun` を使うため、Home Manager で
+導入しています。導入後は Claude Code で `/setup-pstack`、Codex で
+`$setup-pstack` を実行してモデル設定を作成します。Claude Code は
+`~/.claude/rules/pstack-models.md`、その他のハーネスは
+`~/.agents/pstack-models.md` に書き込みます。`-fw` のスレッドでは利用できる
+モデルが Nexus Auto だけなので、`auto` または `inherit-parent` を指定します。
+
+以前の copy モードで `~/.claude/skills` と `~/.codex/skills` に直接入れた
+スキルがある場合は、二重読み込みを避けるため `~/.codex/skills` 側のコピーを
+削除してから入れ直します。`~/.codex/skills/.system` と
+`~/.claude/skills/synced` はエージェントが管理するため残します。
+
 ### T3 Code で Fireworks Nexus Pro を使う
 
 構成を反映すると、通常の Codex・Claude Code と併用できる `codex-fw` と

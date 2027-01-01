@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, config, ... }:
 
 let
   # キーの取得は各 CLI の認証処理に任せ、シェルや T3 の環境変数に残さない。
@@ -60,6 +60,10 @@ in
       -c 'model_providers.fireworks-ai={name="Fireworks",base_url="https://api.fireworks.ai/inference/v1",wire_api="responses",http_headers={x-nexus-providers="fireworks"},auth={command="${keyHelper}"}}' \
       "$@"
   '';
+
+  # claude-fwはCLAUDE_CONFIG_DIRを分けるため、skills CLIが管理する共有スキルを参照する。
+  home.file.".claude-fw/skills".source =
+    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.agents/skills";
 
   home.file.".local/bin/claude-fw".source = pkgs.writeShellScript "claude-fw" ''
     set -eu
